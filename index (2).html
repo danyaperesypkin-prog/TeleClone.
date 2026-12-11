@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TeleClone — Веб-мессенджер (Онлайн P2P)</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root {
+  --bg-main: #0e1621;
+  --bg-sidebar: #17212b;
+  --bg-hover: #202b36;
+  --bg-active: #2b5278;
+  --bg-msg-in: #182533;
+  --bg-msg-out: #2b5278;
+  --bg-input: #17212b;
+  --border-color: #0e1621;
+  --text-primary: #f5f5f5;
+  --text-secondary: #7f91a4;
+  --accent: #5288c1;
+  --accent-bright: #64b5ef;
+  --online: #4dcd5e;
+  --pattern-opacity: 0.04;
+}
+body.light-theme {
+  --bg-main: #e7ebf0;
+  --bg-sidebar: #ffffff;
+  --bg-hover: #f1f3f5;
+  --bg-active: #3390ec;
+  --bg-msg-in: #ffffff;
+  --bg-msg-out: #effdde;
+  --bg-input: #ffffff;
+  --border-color: #dfe1e5;
+  --text-primary: #000000;
+  --text-secondary: #707579;
+  --accent: #3390ec;
+  --accent-bright: #3390ec;
+  --online: #4dcd5e;
+  --pattern-opacity: 0.08;
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+body {
+  background: var(--bg-main);
+  color: var(--text-primary);
+  height: 100vh;
+  display: flex;
+  overflow: hidden;
+}
+
+/* ---------- Сайдбар ---------- */
+.sidebar {
+  width: 340px;
+  min-width: 280px;
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  z-index: 2;
+}
+.sidebar-header {
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.icon-btn {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 19px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, color 0.15s;
+  flex-shrink: 0;
+}
+.icon-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+.search-box {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg-main);
+  border: 1px solid transparent;
+  border-radius: 20px;
+  padding: 8px 14px;
+  color: var(--text-primary);
+  font-size: 14px;
+  outline: none;
+}
+.search-box:focus {
+  border-color: var(--accent);
+}
+.my-id-bar {
+  padding: 8px 14px;
+  background: var(--bg-hover);
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  gap: 8px;
+}
+.my-id-text {
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.my-id-code {
+  color: var(--accent-bright);
+  font-weight: 700;
+  user-select: all;
+}
+.copy-btn {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 12px;
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.copy-btn:hover { background: var(--accent-bright); }
+.chat-list {
+  flex: 1;
+  overflow-y: auto;
+}
+.chat-item {
+  display: flex;
+  align-items: center;
+  padding: 10px 14px;
+  gap: 12px;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.chat-item:hover {
+  background: var(--bg-hover);
+}
+.chat-item.active {
+  background: var(--bg-active);
+}
+.chat-item.active .chat-sub,
+.chat-item.active .chat-time,
+.chat-item.active .chat-title {
+  color: #fff;
+}
+.avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 18px;
+  color: #fff;
+  flex-shrink: 0;
+  position: relative;
+}
+.online-dot {
+  width: 12px;
+  height: 12px;
+  background: var(--online);
+  border: 2px solid var(--bg-sidebar);
+  border-radius: 50%;
+  position: absolute;
+  bottom: 1px;
+  right: 1px;
+}
+.chat-info {
+  flex: 1;
+  min-width: 0;
+}
+.chat-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 4px;
+}
+.chat-title {
+  font-weight: 600;
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-time {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.chat-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.chat-sub {
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.unread-badge {
+  background: var(--accent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  min-width: 20px;
+  text-align: center;
+}
+
+/* ---------- Область чата ---------- */
+.chat-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: var(--bg-main);
+}
+.chat-area::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M30 5 l5 10 10 5 -10 5 -5 10 -5 -10 -10 -5 10 -5z' fill='%23888' fill-rule='evenodd'/%3E%3C/svg%3E");
+  opacity: var(--pattern-opacity);
+  pointer-events: none;
+}
+.chat-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: var(--bg-sidebar);
+  border-bottom: 1px solid var(--border-color);
+  z-index: 1;
+}
+.chat-header .avatar {
+  width: 40px;
+  height: 40px;
+  font-size: 15px;
+}
+.header-name {
+  font-weight: 600;
+  font-size: 15px;
+}
+.header-status {
+  font-size: 13px;
+  color: var(--accent-bright);
+}
+.messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 8%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 1;
+}
+.msg {
+  max-width: 65%;
+  padding: 8px 12px 6px;
+  border-radius: 14px;
+  font-size: 14.5px;
+  line-height: 1.35;
+  word-wrap: break-word;
+  white-space: pre-wrap;
+  position: relative;
+  margin-top: 8px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+.msg-in {
+  align-self: flex-start;
+  background: var(--bg-msg-in);
+  border-bottom-left-radius: 4px;
+}
+.msg-out {
+  align-self: flex-end;
+  background: var(--bg-msg-out);
+  border-bottom-right-radius: 4px;
+}
+.msg-time {
+  font-size: 11px;
+  color: var(--text-secondary);
+  float: right;
+  margin: 6px 0 0 10px;
+}
+.day-divider {
+  align-self: center;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  background: rgba(0, 0, 0, 0.18);
+  padding: 4px 12px;
+  border-radius: 12px;
+  margin: 14px 0 6px;
+  z-index: 1;
+}
+.input-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--bg-input);
+  border-top: 1px solid var(--border-color);
+  z-index: 1;
+  position: relative;
+}
+.msg-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text-primary);
+  font-size: 15px;
+  padding: 8px 4px;
+  resize: none;
+  max-height: 120px;
+}
+.send-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, transform 0.1s;
+}
+.send-btn:hover { background: var(--accent-bright); }
+.send-btn:active { transform: scale(0.94); }
+
+/* ---------- Панель эмодзи ---------- */
+.emoji-picker {
+  display: none;
+  position: absolute;
+  bottom: 66px;
+  right: 68px;
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  padding: 10px;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  z-index: 10;
+}
+.emoji-picker.open { display: grid; }
+.emoji-item {
+  font-size: 22px;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 8px;
+  text-align: center;
+  user-select: none;
+}
+.emoji-item:hover { background: var(--bg-hover); }
+
+/* ---------- Модальное окно ---------- */
+.modal-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+.modal-backdrop.open { display: flex; }
+.modal {
+  background: var(--bg-sidebar);
+  padding: 22px;
+  border-radius: 16px;
+  width: 90%;
+  max-width: 380px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.modal h3 { font-size: 18px; }
+.modal p { font-size: 13.5px; color: var(--text-secondary); line-height: 1.4; }
+.modal input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-main);
+  color: var(--text-primary);
+  font-size: 14px;
+  outline: none;
+}
+.modal input:focus { border-color: var(--accent); }
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.btn {
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+.btn-secondary {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+}
+.btn-primary:hover { background: var(--accent-bright); }
+
+/* ---------- Скроллбары и адаптив ---------- */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-thumb {
+  background: rgba(128, 128, 128, 0.4);
+  border-radius: 3px;
+}
+.chat-placeholder {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  gap: 12px;
+  padding: 20px;
+  text-align: center;
+  z-index: 1;
+}
+.chat-placeholder .big-emoji { font-size: 64px; }
+
+@media (max-width: 768px) {
+  .sidebar { width: 100%; }
+  .chat-area { display: none; }
+  .mobile-show-chat .sidebar { display: none; }
+  .mobile-show-chat .chat-area {
+    display: flex;
+    position: absolute;
+    inset: 0;
+  }
+}
+</style>
+</head>
+<body>
+
+<!-- ===== Сайдбар ===== -->
+<aside class="sidebar">
+  <div class="sidebar-header">
+    <button class="icon-btn" id="profileBtn" title="Моё имя">👤</button>
+    <input class="search-box" id="searchBox" type="text" placeholder="Поиск чатов">
+    <button class="icon-btn" id="addFriendBtn" title="Добавить друга по ID">➕</button>
+    <button class="icon-btn" id="themeBtn" title="Сменить тему">🌙</button>
+  </div>
+
+  <div class="my-id-bar">
+    <span class="my-id-text">Мой ID: <span class="my-id-code" id="myIdDisplay">подключение...</span></span>
+    <button class="copy-btn" id="copyIdBtn">Копировать</button>
+  </div>
+
+  <div class="chat-list" id="chatList"></div>
+</aside>
+
+<!-- ===== Область чата ===== -->
+<main class="chat-area" id="chatArea">
+  <div class="chat-placeholder" id="chatPlaceholder">
+    <div class="big-emoji">💬</div>
+    <p>Нажмите <b>➕</b> вверху слева и введите ID друга, чтобы начать реальную переписку,<br>или передайте свой ID другу!</p>
+  </div>
+
+  <div id="chatView" style="display:none; flex-direction:column; flex:1; height:100%;">
+    <header class="chat-header">
+      <button class="icon-btn" id="backBtn" title="Назад" style="display:none;">←</button>
+      <div class="avatar" id="chatHeaderAvatar"></div>
+      <div style="flex:1; min-width:0;">
+        <div class="header-name" id="chatHeaderName"></div>
+        <div class="header-status" id="chatHeaderStatus"></div>
+      </div>
+      <button class="icon-btn" id="reconnectBtn" title="Переподключиться">🔄</button>
+    </header>
+
+    <div class="messages" id="messages"></div>
+
+    <div class="emoji-picker" id="emojiPicker"></div>
+
+    <div class="input-bar">
+      <textarea class="msg-input" id="msgInput" rows="1" placeholder="Написать сообщение..."></textarea>
+      <button class="icon-btn" id="emojiBtn" title="Эмодзи">😊</button>
+      <button class="send-btn" id="sendBtn" title="Отправить">➤</button>
+    </div>
+  </div>
+</main>
+
+<!-- ===== Модалка: Добавить друга ===== -->
+<div class="modal-backdrop" id="addModal">
+  <div class="modal">
+    <h3>Новый чат с другом</h3>
+    <p>Попросите друга скопировать его <b>ID</b> из верхней панели и вставьте сюда:</p>
+    <input type="text" id="friendIdInput" placeholder="Например: tc-a8f92k">
+    <input type="text" id="friendNameInput" placeholder="Имя друга (необязательно)">
+    <div class="modal-actions">
+      <button class="btn btn-secondary" id="closeAddModal">Отмена</button>
+      <button class="btn btn-primary" id="confirmAddFriend">Подключиться</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Модалка: Настройка профиля ===== -->
+<div class="modal-backdrop" id="profileModal">
+  <div class="modal">
+    <h3>Ваше имя</h3>
+    <p>Это имя увидят ваши друзья, когда вы напишете им или подключитесь к ним:</p>
+    <input type="text" id="myNameInput" placeholder="Введите ваше имя">
+    <div class="modal-actions">
+      <button class="btn btn-secondary" id="closeProfileModal">Отмена</button>
+      <button class="btn btn-primary" id="saveProfileBtn">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------- Состояние и хранилище ----------
+const STORAGE_KEY = "teleclone_p2p_v1";
+const COLORS = ["#e17076", "#7bc862", "#65aadd", "#ec6fa0", "#a695e7", "#ee7aae", "#6ec9cb"];
+
+function generateShortId() {
+  return "tc-" + Math.random().toString(36).substring(2, 8);
+}
+
+let state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {
+  myId: generateShortId(),
+  myName: "Пользователь " + Math.floor(100 + Math.random() * 900),
+  chats: [
+    {
+      id: "saved",
+      name: "Избранное (Заметки)",
+      color: "#5288c1",
+      online: true,
+      unread: 0,
+      isSaved: true,
+      messages: [
+        { from: "in", text: "Здесь можно сохранять заметки или протестировать отправку сообщений.", time: "Сегодня" }
+      ]
+    }
+  ]
+};
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+let activeChatId = null;
+const connections = {}; // peerId -> DataConnection
+let typingTimeout = null;
+
+// ---------- Элементы DOM ----------
+const chatList = document.getElementById("chatList");
+const messagesEl = document.getElementById("messages");
+const msgInput = document.getElementById("msgInput");
+const sendBtn = document.getElementById("sendBtn");
+const searchBox = document.getElementById("searchBox");
+const themeBtn = document.getElementById("themeBtn");
+const chatView = document.getElementById("chatView");
+const chatPlaceholder = document.getElementById("chatPlaceholder");
+const backBtn = document.getElementById("backBtn");
+const myIdDisplay = document.getElementById("myIdDisplay");
+
+// ---------- Инициализация PeerJS (WebRTC) ----------
+const peer = new Peer(state.myId, { debug: 1 });
+
+peer.on("open", (id) => {
+  state.myId = id;
+  saveState();
+  myIdDisplay.textContent = id;
+  // Пробуем переподключиться к сохранённым друзьям
+  state.chats.forEach(c => {
+    if (!c.isSaved) connectToPeer(c.id, false);
+  });
+});
+
+peer.on("error", (err) => {
+  if (err.type === "unavailable-id") {
+    // Если ID занят (например, открыта вторая вкладка), создаём новый
+    state.myId = generateShortId();
+    saveState();
+    location.reload();
+  } else {
+    console.warn("PeerJS:", err.type);
+  }
+});
+
+// Входящее подключение от друга
+peer.on("connection", (conn) => {
+  setupConnection(conn);
+});
+
+function connectToPeer(peerId, openAfter = true) {
+  if (!peerId || peerId === state.myId) return;
+  if (connections[peerId] && connections[peerId].open) {
+    if (openAfter) openChat(peerId);
+    return;
+  }
+  const conn = peer.connect(peerId, { reliable: true });
+  setupConnection(conn);
+  if (openAfter) openChat(peerId);
+}
+
+function setupConnection(conn) {
+  const peerId = conn.peer;
+  connections[peerId] = conn;
+
+  conn.on("open", () => {
+    const chat = ensureChat(peerId);
+    chat.online = true;
+    // Отправляем приветствие с нашим именем
+    conn.send({ type: "hello", name: state.myName });
+    updateUI();
+  });
+
+  conn.on("data", (data) => {
+    const chat = ensureChat(peerId);
+    chat.online = true;
+
+    if (data.type === "hello" && data.name) {
+      if (!chat.customName) chat.name = data.name;
+      updateUI();
+    } else if (data.type === "msg" && data.text) {
+      chat.isTyping = false;
+      chat.messages.push({
+        from: "in",
+        text: data.text,
+        time: nowTime()
+      });
+      if (activeChatId !== peerId) {
+        chat.unread = (chat.unread || 0) + 1;
+      }
+      saveState();
+      updateUI();
+    } else if (data.type === "typing") {
+      chat.isTyping = true;
+      updateHeaderStatus(chat);
+      clearTimeout(chat._typingTimer);
+      chat._typingTimer = setTimeout(() => {
+        chat.isTyping = false;
+        updateHeaderStatus(chat);
+      }, 2000);
+    }
+  });
+
+  conn.on("close", () => {
+    const chat = state.chats.find(c => c.id === peerId);
+    if (chat) {
+      chat.online = false;
+      chat.isTyping = false;
+      updateUI();
+    }
+  });
+}
+
+function ensureChat(peerId, customName = "") {
+  let chat = state.chats.find(c => c.id === peerId);
+  if (!chat) {
+    chat = {
+      id: peerId,
+      name: customName || ("Друг (" + peerId + ")"),
+      customName: Boolean(customName),
+      color: COLORS[state.chats.length % COLORS.length],
+      online: false,
+      unread: 0,
+      messages: []
+    };
+    state.chats.unshift(chat);
+    saveState();
+  } else if (customName) {
+    chat.name = customName;
+    chat.customName = true;
+    saveState();
+  }
+  return chat;
+}
+
+// ---------- Отрисовка интерфейса ----------
+function initials(name) {
+  return name.split(" ").map(w => w[0]).slice(0, 2).join("").toUpperCase() || "?";
+}
+
+function nowTime() {
+  const d = new Date();
+  return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+}
+
+function renderChatList(filter = searchBox.value) {
+  chatList.innerHTML = "";
+  state.chats
+    .filter(c => c.name.toLowerCase().includes(filter.toLowerCase()) || c.id.toLowerCase().includes(filter.toLowerCase()))
+    .forEach(chat => {
+      const last = chat.messages[chat.messages.length - 1];
+      const item = document.createElement("div");
+      item.className = "chat-item" + (chat.id === activeChatId ? " active" : "");
+
+      const avatar = document.createElement("div");
+      avatar.className = "avatar";
+      avatar.style.background = chat.color;
+      avatar.textContent = chat.isSaved ? "★" : initials(chat.name);
+      if (chat.online) {
+        const dot = document.createElement("div");
+        dot.className = "online-dot";
+        avatar.appendChild(dot);
+      }
+
+      const info = document.createElement("div");
+      info.className = "chat-info";
+
+      const top = document.createElement("div");
+      top.className = "chat-top";
+      const title = document.createElement("span");
+      title.className = "chat-title";
+      title.textContent = chat.name;
+      const time = document.createElement("span");
+      time.className = "chat-time";
+      time.textContent = last ? last.time : "";
+      top.append(title, time);
+
+      const bottom = document.createElement("div");
+      bottom.className = "chat-bottom";
+      const sub = document.createElement("span");
+      sub.className = "chat-sub";
+      sub.textContent = chat.isTyping ? "печатает..." : (last ? last.text : "Нет сообщений");
+      bottom.appendChild(sub);
+
+      if (chat.unread > 0) {
+        const badge = document.createElement("span");
+        badge.className = "unread-badge";
+        badge.textContent = chat.unread;
+        bottom.appendChild(badge);
+      }
+
+      info.append(top, bottom);
+      item.append(avatar, info);
+      item.addEventListener("click", () => openChat(chat.id));
+      chatList.appendChild(item);
+    });
+}
+
+function updateHeaderStatus(chat) {
+  if (activeChatId !== chat.id) return;
+  const statusEl = document.getElementById("chatHeaderStatus");
+  if (chat.isSaved) {
+    statusEl.textContent = "личное облако";
+  } else if (chat.isTyping) {
+    statusEl.textContent = "печатает...";
+  } else {
+    statusEl.textContent = chat.online ? "в сети (P2P)" : "не в сети — нажмите 🔄 для связи";
+  }
+}
+
+function openChat(id) {
+  activeChatId = id;
+  const chat = state.chats.find(c => c.id === id);
+  if (!chat) return;
+  chat.unread = 0;
+  saveState();
+
+  document.body.classList.add("mobile-show-chat");
+  chatPlaceholder.style.display = "none";
+  chatView.style.display = "flex";
+
+  document.getElementById("chatHeaderName").textContent = chat.name;
+  updateHeaderStatus(chat);
+
+  const headerAvatar = document.getElementById("chatHeaderAvatar");
+  headerAvatar.style.background = chat.color;
+  headerAvatar.textContent = chat.isSaved ? "★" : initials(chat.name);
+
+  document.getElementById("reconnectBtn").style.display = chat.isSaved ? "none" : "flex";
+  backBtn.style.display = window.innerWidth <= 768 ? "flex" : "none";
+
+  renderMessages(chat);
+  renderChatList();
+}
+
+function renderMessages(chat) {
+  messagesEl.innerHTML = "";
+  const divider = document.createElement("div");
+  divider.className = "day-divider";
+  divider.textContent = chat.isSaved ? "Ваши заметки" : "ID чата: " + chat.id;
+  messagesEl.appendChild(divider);
+
+  chat.messages.forEach(m => {
+    const div = document.createElement("div");
+    div.className = "msg " + (m.from === "in" ? "msg-in" : "msg-out");
+    // Безопасная вставка текста (защита от XSS)
+    div.appendChild(document.createTextNode(m.text));
+
+    const timeSpan = document.createElement("span");
+    timeSpan.className = "msg-time";
+    timeSpan.textContent = m.time;
+    div.appendChild(timeSpan);
+
+    messagesEl.appendChild(div);
+  });
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function updateUI() {
+  renderChatList();
+  if (activeChatId) {
+    const chat = state.chats.find(c => c.id === activeChatId);
+    if (chat) {
+      document.getElementById("chatHeaderName").textContent = chat.name;
+      updateHeaderStatus(chat);
+      renderMessages(chat);
+    }
+  }
+}
+
+// ---------- Отправка сообщений ----------
+function sendMessage() {
+  const text = msgInput.value.trim();
+  if (!text || activeChatId === null) return;
+  const chat = state.chats.find(c => c.id === activeChatId);
+  if (!chat) return;
+
+  if (!chat.isSaved) {
+    const conn = connections[chat.id];
+    if (!conn || !conn.open) {
+      alert("Друг сейчас не подключён. Попросите его открыть мессенджер и нажмите 🔄 в шапке чата.");
+      connectToPeer(chat.id, false);
+      return;
+    }
+    conn.send({ type: "msg", text });
+  }
+
+  chat.messages.push({ from: "out", text, time: nowTime() });
+  saveState();
+  msgInput.value = "";
+  msgInput.style.height = "auto";
+  renderMessages(chat);
+  renderChatList();
+}
+
+sendBtn.addEventListener("click", sendMessage);
+msgInput.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+});
+
+msgInput.addEventListener("input", () => {
+  msgInput.style.height = "auto";
+  msgInput.style.height = Math.min(msgInput.scrollHeight, 120) + "px";
+
+  // Уведомление "печатает..."
+  if (activeChatId && connections[activeChatId]?.open && !typingTimeout) {
+    connections[activeChatId].send({ type: "typing" });
+    typingTimeout = setTimeout(() => { typingTimeout = null; }, 1200);
+  }
+});
+
+// ---------- Эмодзи пикер ----------
+const emojis = ["😀","😂","🥰","😎","🤔","👍","❤️","🔥","🎉","🙏","😭","🤝","👀","🚀","✨","💯","🥳","😴"];
+const emojiPicker = document.getElementById("emojiPicker");
+emojis.forEach(em => {
+  const span = document.createElement("span");
+  span.className = "emoji-item";
+  span.textContent = em;
+  span.addEventListener("click", () => {
+    msgInput.value += em;
+    msgInput.focus();
+  });
+  emojiPicker.appendChild(span);
+});
+document.getElementById("emojiBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  emojiPicker.classList.toggle("open");
+});
+document.addEventListener("click", () => emojiPicker.classList.remove("open"));
+
+// ---------- Копирование ID, модалки, кнопки ----------
+document.getElementById("copyIdBtn").addEventListener("click", () => {
+  navigator.clipboard.writeText(state.myId);
+  const btn = document.getElementById("copyIdBtn");
+  btn.textContent = "Скопировано!";
+  setTimeout(() => btn.textContent = "Копировать", 1500);
+});
+
+const addModal = document.getElementById("addModal");
+document.getElementById("addFriendBtn").addEventListener("click", () => {
+  document.getElementById("friendIdInput").value = "";
+  document.getElementById("friendNameInput").value = "";
+  addModal.classList.add("open");
+});
+document.getElementById("closeAddModal").addEventListener("click", () => addModal.classList.remove("open"));
+document.getElementById("confirmAddFriend").addEventListener("click", () => {
+  const fId = document.getElementById("friendIdInput").value.trim();
+  const fName = document.getElementById("friendNameInput").value.trim();
+  if (!fId) return alert("Введите ID друга");
+  if (fId === state.myId) return alert("Нельзя добавить свой собственный ID");
+
+  ensureChat(fId, fName);
+  addModal.classList.remove("open");
+  connectToPeer(fId, true);
+  renderChatList();
+});
+
+const profileModal = document.getElementById("profileModal");
+document.getElementById("profileBtn").addEventListener("click", () => {
+  document.getElementById("myNameInput").value = state.myName;
+  profileModal.classList.add("open");
+});
+document.getElementById("closeProfileModal").addEventListener("click", () => profileModal.classList.remove("open"));
+document.getElementById("saveProfileBtn").addEventListener("click", () => {
+  const newName = document.getElementById("myNameInput").value.trim();
+  if (newName) {
+    state.myName = newName;
+    saveState();
+    Object.values(connections).forEach(c => {
+      if (c.open) c.send({ type: "hello", name: state.myName });
+    });
+  }
+  profileModal.classList.remove("open");
+});
+
+document.getElementById("reconnectBtn").addEventListener("click", () => {
+  if (activeChatId) connectToPeer(activeChatId, false);
+});
+
+searchBox.addEventListener("input", () => renderChatList(searchBox.value));
+
+themeBtn.addEventListener("click", () => {
+  document.body.classList.toggle("light-theme");
+  themeBtn.textContent = document.body.classList.contains("light-theme") ? "☀️" : "🌙";
+});
+
+backBtn.addEventListener("click", () => {
+  document.body.classList.remove("mobile-show-chat");
+});
+
+renderChatList();
+</script>
+</body>
+</html>
